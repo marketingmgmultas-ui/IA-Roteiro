@@ -10,7 +10,7 @@ const styleRuleSchema = z.object({
   content: z.string().min(5, "Informe o conteúdo da regra.")
 });
 
-export async function createStyleRule(formData: FormData) {
+export async function createStyleRule(formData: FormData): Promise<void> {
   const project = await getDefaultProject();
   const parsed = styleRuleSchema.safeParse({
     title: formData.get("title"),
@@ -18,7 +18,7 @@ export async function createStyleRule(formData: FormData) {
   });
 
   if (!parsed.success) {
-    return { ok: false, message: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+    return;
   }
 
   await prisma.styleRule.create({
@@ -29,7 +29,6 @@ export async function createStyleRule(formData: FormData) {
   });
 
   revalidatePath("/brain");
-  return { ok: true, message: "Regra adicionada." };
 }
 
 export async function deleteStyleRule(id: string) {

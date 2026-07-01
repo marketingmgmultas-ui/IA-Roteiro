@@ -17,7 +17,7 @@ function getFileExtension(filename: string) {
   return filename.split(".").pop()?.toLowerCase() ?? "";
 }
 
-export async function uploadChatImport(formData: FormData) {
+export async function uploadChatImport(formData: FormData): Promise<void> {
   const file = formData.get("file");
   const project = await getDefaultProject();
 
@@ -25,7 +25,7 @@ export async function uploadChatImport(formData: FormData) {
   const parsed = schema.safeParse(file);
 
   if (!parsed.success) {
-    return { ok: false, message: "Envie um arquivo conversations.json ou .zip." };
+    return;
   }
 
   const uploadedFile = parsed.data;
@@ -35,7 +35,7 @@ export async function uploadChatImport(formData: FormData) {
     !allowedExtensions.includes(extension) &&
     !allowedTypes.includes(uploadedFile.type)
   ) {
-    return { ok: false, message: "Formato inválido. Use conversations.json ou .zip." };
+    return;
   }
 
   const chatImport = await prisma.chatImport.create({
@@ -61,11 +61,7 @@ export async function uploadChatImport(formData: FormData) {
       });
 
       revalidatePath("/imports");
-      return {
-        ok: false,
-        message:
-          "Não encontrei mensagens nesse arquivo. Se for ZIP, confira se ele veio da exportação do ChatGPT e contém conversations.json ou conversations-000.json.",
-      };
+      return;
     }
 
     await prisma.importedMessage.createMany({
@@ -84,7 +80,7 @@ export async function uploadChatImport(formData: FormData) {
 
     revalidatePath("/imports");
     revalidatePath("/brain");
-    return { ok: true, message: `${messages.length} exemplos/mensagens importados.` };
+
   } catch (error) {
     await prisma.chatImport.update({
       where: { id: chatImport.id },
@@ -96,6 +92,6 @@ export async function uploadChatImport(formData: FormData) {
     });
 
     revalidatePath("/imports");
-    return { ok: false, message: "Não foi possível processar o arquivo." };
+    return;
   }
 }

@@ -10,7 +10,7 @@ const exampleSchema = z.object({
   content: z.string().min(5, "Informe um exemplo aprovado.")
 });
 
-export async function createApprovedExample(formData: FormData) {
+export async function createApprovedExample(formData: FormData): Promise<void> {
   const project = await getDefaultProject();
   const parsed = exampleSchema.safeParse({
     title: formData.get("title"),
@@ -18,7 +18,7 @@ export async function createApprovedExample(formData: FormData) {
   });
 
   if (!parsed.success) {
-    return { ok: false, message: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+    return;
   }
 
   await prisma.importedMessage.create({
@@ -30,7 +30,6 @@ export async function createApprovedExample(formData: FormData) {
   });
 
   revalidatePath("/brain");
-  return { ok: true, message: "Exemplo aprovado adicionado." };
 }
 
 export async function deleteApprovedExample(id: string) {

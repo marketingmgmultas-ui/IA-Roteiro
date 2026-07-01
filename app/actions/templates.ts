@@ -12,7 +12,7 @@ const templateSchema = z.object({
   structure: z.string().min(5, "Informe a estrutura do modelo.")
 });
 
-export async function createTemplate(formData: FormData) {
+export async function createTemplate(formData: FormData): Promise<void> {
   const project = await getDefaultProject();
   const parsed = templateSchema.omit({ id: true }).safeParse({
     name: formData.get("name"),
@@ -21,7 +21,7 @@ export async function createTemplate(formData: FormData) {
   });
 
   if (!parsed.success) {
-    return { ok: false, message: parsed.error.issues[0]?.message ?? "Dados inválidos." };
+    return;
   }
 
   await prisma.scriptTemplate.create({
@@ -33,10 +33,9 @@ export async function createTemplate(formData: FormData) {
 
   revalidatePath("/templates");
   revalidatePath("/chat");
-  return { ok: true, message: "Modelo criado." };
 }
 
-export async function updateTemplate(formData: FormData) {
+export async function updateTemplate(formData: FormData): Promise<void> {
   const parsed = templateSchema.safeParse({
     id: formData.get("id"),
     name: formData.get("name"),
@@ -45,7 +44,7 @@ export async function updateTemplate(formData: FormData) {
   });
 
   if (!parsed.success || !parsed.data.id) {
-    return { ok: false, message: parsed.error?.issues[0]?.message ?? "Dados inválidos." };
+    return;
   }
 
   await prisma.scriptTemplate.update({
@@ -59,7 +58,6 @@ export async function updateTemplate(formData: FormData) {
 
   revalidatePath("/templates");
   revalidatePath("/chat");
-  return { ok: true, message: "Modelo atualizado." };
 }
 
 export async function deleteTemplate(id: string) {
