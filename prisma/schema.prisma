@@ -1,0 +1,267 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum ImportStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  ERROR
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum ChatMode {
+  SCRIPT
+  CAPTION
+  VIDEO_SCRIPT
+}
+
+enum AttachmentKind {
+  IMAGE
+  DOCUMENT
+  AUDIO
+  OTHER
+}
+
+enum ViralSource {
+  MANUAL
+  INSTAGRAM_AUTO
+  INSTAGRAM_PUBLIC
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  styleRules       StyleRule[]
+  scriptTemplates  ScriptTemplate[]
+  chatImports      ChatImport[]
+  importedMessages ImportedMessage[]
+  chatSessions     ChatSession[]
+  viralVideos      ViralVideo[]
+  videoSuggestions VideoSuggestion[]
+
+  @@index([createdAt])
+}
+
+model StyleRule {
+  id        String   @id @default(cuid())
+  title     String
+  content   String   @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId])
+}
+
+model ScriptTemplate {
+  id          String   @id @default(cuid())
+  name        String
+  description String?  @db.Text
+  structure   String   @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  chatSessions ChatSession[]
+
+  @@unique([projectId, name])
+  @@index([projectId])
+}
+
+model ChatImport {
+  id           String       @id @default(cuid())
+  filename     String
+  fileType     String
+  status       ImportStatus @default(PENDING)
+  errorMessage String?      @db.Text
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  importedMessages ImportedMessage[]
+
+  @@index([projectId])
+  @@index([status])
+}
+
+model ImportedMessage {
+  id                     String   @id @default(cuid())
+  externalConversationId String?
+  externalMessageId      String?
+  role                   String
+  content                String   @db.Text
+  createdAt              DateTime @default(now())
+  sourceCreatedAt        DateTime?
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  importId String?
+  import   ChatImport? @relation(fields: [importId], references: [id], onDelete: SetNull)
+
+  @@index([projectId])
+  @@index([importId])
+  @@index([externalConversationId])
+}
+
+model ChatSession {
+  id             String   @id @default(cuid())
+  title          String   @default("Nova conversa")
+  mode           ChatMode @default(SCRIPT)
+  sourceVideoUrl String?  @db.Text
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  templateId String?
+  template   ScriptTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  suggestionId String?
+  suggestion   VideoSuggestion? @relation(fields: [suggestionId], references: [id], onDelete: SetNull)
+
+  messages ChatMessage[]
+
+  @@index([projectId])
+  @@index([templateId])
+  @@index([suggestionId])
+  @@index([mode])
+}
+
+model ChatMessage {
+  id             String    @id @default(cuid())
+  role           ChatRole
+  content        String    @db.Text
+  mode           ChatMode?
+  sourceVideoUrl String?   @db.Text
+  createdAt      DateTime  @default(now())
+
+  sessionId String
+  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  attachments ChatAttachment[]
+
+  @@index([sessionId])
+  @@index([createdAt])
+  @@index([mode])
+}
+
+model ChatAttachment {
+  id         String         @id @default(cuid())
+  filename   String
+  mimeType   String
+  sizeBytes  Int
+  kind       AttachmentKind @default(OTHER)
+  storageUrl String?        @db.Text
+  createdAt  DateTime       @default(now())
+
+  messageId String
+  message   ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId])
+  @@index([kind])
+}
+
+model ViralVideo {
+  id           String      @id @default(cuid())
+  title        String
+  sourceUrl    String?     @db.Text
+  platform     String      @default("Instagram")
+  source       ViralSource @default(MANUAL)
+
+  externalId   String?
+  mediaType    String?
+  mediaUrl     String?     @db.Text
+  thumbnailUrl String?     @db.Text
+  permalink    String?     @db.Text
+  caption      String?     @db.Text
+
+  description  String?     @db.Text
+  transcript   String?     @db.Text
+  commentSamples String?   @db.Text
+  hook         String?     @db.Text
+  whyPerformed String?     @db.Text
+
+  views        Int?
+  likes        Int?
+  comments     Int?
+  shares       Int?
+  saves        Int?
+  reach        Int?
+  performanceScore Float?
+  isOutlier    Boolean     @default(false)
+  keepAsReference Boolean  @default(false)
+
+  postedAt     DateTime?
+  detectedAt   DateTime    @default(now())
+  lastSyncedAt DateTime?
+  analyzedAt   DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  suggestions VideoSuggestion[]
+
+  @@unique([projectId, externalId])
+  @@index([projectId])
+  @@index([source])
+  @@index([postedAt])
+  @@index([performanceScore])
+  @@index([createdAt])
+}
+
+model VideoSuggestion {
+  id          String   @id @default(cuid())
+  title       String
+  templateName String? @default("React")
+  hook        String   @db.Text
+  angle       String   @db.Text
+  structure   String   @db.Text
+  cta         String?  @db.Text
+  rationale   String?  @db.Text
+  isFeatured  Boolean  @default(false)
+  isPinned    Boolean  @default(false)
+  featureReason String? @db.Text
+  expiresAt   DateTime?
+  dismissedAt DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  usedAt      DateTime?
+
+  projectId String
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  viralVideoId String?
+  viralVideo   ViralVideo? @relation(fields: [viralVideoId], references: [id], onDelete: Cascade)
+
+  chatSessions ChatSession[]
+
+  @@index([projectId])
+  @@index([viralVideoId])
+  @@index([isFeatured])
+  @@index([createdAt])
+}
